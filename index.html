@@ -1,0 +1,765 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Una Navidad entre amigos</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: radial-gradient(circle at 50% 35%, #16293d 0%, #09131e 55%, #04080f 100%);
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      color: #f8f5ec;
+      touch-action: none;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    #canvas-container {
+      position: fixed;
+      inset: 0;
+      z-index: 1;
+    }
+
+    .hud-top {
+      position: fixed;
+      top: 18px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 10;
+      text-align: center;
+      width: min(92vw, 620px);
+      pointer-events: none;
+      text-shadow: 0 2px 14px rgba(0, 0, 0, 0.7);
+    }
+
+    .eyebrow {
+      font-size: 0.72rem;
+      letter-spacing: 0.24em;
+      text-transform: uppercase;
+      color: #f4d38c;
+      margin-bottom: 6px;
+      font-weight: 600;
+    }
+
+    h1 {
+      font-size: clamp(1.35rem, 4vw, 2.05rem);
+      font-weight: 700;
+      line-height: 1.15;
+      color: #fffaf0;
+      margin-bottom: 6px;
+    }
+
+    .subtitle {
+      font-size: clamp(0.8rem, 2.2vw, 0.94rem);
+      color: rgba(248, 245, 236, 0.85);
+      line-height: 1.35;
+    }
+
+    .hud-bottom {
+      position: fixed;
+      bottom: 16px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 10;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+      width: min(94vw, 580px);
+    }
+
+    .hint {
+      font-size: 0.78rem;
+      color: rgba(244, 211, 140, 0.92);
+      background: rgba(8, 16, 28, 0.55);
+      border: 1px solid rgba(244, 211, 140, 0.25);
+      padding: 6px 14px;
+      border-radius: 999px;
+      backdrop-filter: blur(8px);
+      text-align: center;
+    }
+
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 8px;
+    }
+
+    button.ctrl-btn {
+      appearance: none;
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      background: rgba(12, 24, 39, 0.68);
+      color: #fffaf0;
+      padding: 9px 14px;
+      border-radius: 999px;
+      font-size: 0.82rem;
+      font-weight: 500;
+      cursor: pointer;
+      backdrop-filter: blur(10px);
+      transition: transform 0.15s ease, background 0.2s ease, border-color 0.2s ease;
+    }
+
+    button.ctrl-btn:hover {
+      background: rgba(28, 48, 72, 0.88);
+      border-color: rgba(244, 211, 140, 0.6);
+      transform: translateY(-1px);
+    }
+
+    button.ctrl-btn:active {
+      transform: translateY(0);
+    }
+
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 30;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      background: rgba(4, 8, 15, 0.62);
+      backdrop-filter: blur(6px);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.25s ease;
+    }
+
+    .modal-backdrop.open {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .modal-card {
+      width: min(92vw, 400px);
+      background: linear-gradient(160deg, rgba(20, 36, 56, 0.96), rgba(10, 19, 32, 0.98));
+      border: 1px solid rgba(244, 211, 140, 0.45);
+      border-radius: 22px;
+      padding: 26px 24px 22px;
+      text-align: center;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+      transform: scale(0.92) translateY(10px);
+      transition: transform 0.25s ease;
+    }
+
+    .modal-backdrop.open .modal-card {
+      transform: scale(1) translateY(0);
+    }
+
+    .orb-badge {
+      width: 48px;
+      height: 48px;
+      border-radius: 50%;
+      margin: 0 auto 12px;
+      box-shadow: 0 0 24px currentColor;
+      border: 2px solid rgba(255, 255, 255, 0.65);
+    }
+
+    .modal-name {
+      font-size: 1.25rem;
+      font-weight: 700;
+      color: #f4d38c;
+      margin-bottom: 10px;
+    }
+
+    .modal-message {
+      font-size: 0.96rem;
+      line-height: 1.55;
+      color: #f5f2ea;
+      margin-bottom: 18px;
+    }
+
+    .error-banner {
+      display: none;
+      position: fixed;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      z-index: 40;
+      width: min(90vw, 380px);
+      background: rgba(15, 23, 36, 0.95);
+      border: 1px solid rgba(244, 211, 140, 0.45);
+      border-radius: 16px;
+      padding: 20px;
+      text-align: center;
+      font-size: 0.92rem;
+      line-height: 1.5;
+    }
+  </style>
+</head>
+<body>
+  <div id="canvas-container"></div>
+
+  <header class="hud-top">
+    <div class="eyebrow">UNA NAVIDAD ENTRE AMIGOS</div>
+    <h1>Felices fiestas y feliz Navidad</h1>
+    <p class="subtitle">Que cada luz nos recuerde los buenos momentos y que la amistad siga brillando todo el año.</p>
+  </header>
+
+  <footer class="hud-bottom">
+    <div class="hint">Tocá una de las 5 esferas brillantes para leer su dedicatoria · Arrastrá para girar</div>
+    <div class="controls">
+      <button class="ctrl-btn" id="btn-reset">↻ Reiniciar</button>
+      <button class="ctrl-btn" id="btn-music">♫ Activar música</button>
+      <button class="ctrl-btn" id="btn-pause">⏸ Pausar giro</button>
+    </div>
+  </footer>
+
+  <div class="modal-backdrop" id="dedication-modal">
+    <div class="modal-card">
+      <div class="orb-badge" id="modal-badge"></div>
+      <div class="modal-name" id="modal-name"></div>
+      <p class="modal-message" id="modal-message"></p>
+      <button class="ctrl-btn" id="btn-close-modal">✦ Cerrar</button>
+    </div>
+  </div>
+
+  <div class="error-banner" id="error-banner">
+    No se pudo cargar el motor 3D. Verificá tu conexión a Internet y abrí la página en Safari o Chrome.
+  </div>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script>
+    (function () {
+      if (typeof THREE === "undefined") {
+        document.getElementById("error-banner").style.display = "block";
+        return;
+      }
+
+      const amigos = [
+        {
+          nombre: "Leticia",
+          colorHex: "#e63946",
+          mensaje: "Gracias por las risas, la lealtad y por estar siempre en los buenos y malos momentos. ¡Que esta Navidad te llene de paz y alegría!"
+        },
+        {
+          nombre: "Sofía",
+          colorHex: "#f4b942",
+          mensaje: "Tu luz y buena vibra hacen que cualquier día normal se vuelva un gran recuerdo. ¡Feliz Navidad y lo mejor para tu vida!"
+        },
+        {
+          nombre: "Jessenia",
+          colorHex: "#3a86ff",
+          mensaje: "Por las charlas eternas, los consejos sinceros y la amistad verdadera. Que el próximo año nos traiga más aventuras juntos."
+        },
+        {
+          nombre: "Josthyn",
+          colorHex: "#2ec4b6",
+          mensaje: "Brindo por todo lo que vivimos este año y por lo que viene. Gracias por ser parte de este grupo tan especial. ¡Felices fiestas!"
+        },
+        {
+          nombre: "Darío",
+          colorHex: "#c77dff",
+          mensaje: "Que cada luz de este árbol te recuerde lo valiosa que es nuestra amistad. ¡Feliz Navidad y un 2027 lleno de éxitos!"
+        }
+      ];
+
+      const container = document.getElementById("canvas-container");
+      const scene = new THREE.Scene();
+      scene.fog = new THREE.FogExp2(0x09131e, 0.045);
+
+      const camera = new THREE.PerspectiveCamera(42, window.innerWidth / window.innerHeight, 0.1, 100);
+      camera.position.set(0, 3.2, 8.8);
+      camera.lookAt(0, 2.35, 0);
+
+      const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+      renderer.shadowMap.enabled = true;
+      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      renderer.toneMapping = THREE.ACESFilmicToneMapping;
+      renderer.toneMappingExposure = 1.12;
+      container.appendChild(renderer.domElement);
+
+      const hemiLight = new THREE.HemisphereLight(0xdce8ff, 0x162436, 0.75);
+      scene.add(hemiLight);
+
+      const keyLight = new THREE.DirectionalLight(0xfff1d6, 1.1);
+      keyLight.position.set(5, 9, 6);
+      keyLight.castShadow = true;
+      keyLight.shadow.mapSize.set(1024, 1024);
+      scene.add(keyLight);
+
+      const rimLight = new THREE.DirectionalLight(0x6ea8ff, 0.65);
+      rimLight.position.set(-6, 5, -5);
+      scene.add(rimLight);
+
+      const treeCoreLight = new THREE.PointLight(0xffcf75, 1.6, 8);
+      treeCoreLight.position.set(0, 2.7, 0.6);
+      scene.add(treeCoreLight);
+
+      const rootGroup = new THREE.Group();
+      scene.add(rootGroup);
+
+      const growItems = [];
+      function registerGrowItem(object, delay, duration, targetScale = 1) {
+        object.scale.set(0.001, 0.001, 0.001);
+        growItems.push({ object, delay, duration, targetScale });
+      }
+
+      function easeOutBack(x) {
+        const c1 = 1.70158;
+        const c3 = c1 + 1;
+        return 1 + c3 * Math.pow(x - 1, 3) + c1 * Math.pow(x - 1, 2);
+      }
+
+      const snowFloorGeo = new THREE.CircleGeometry(6.5, 64);
+      const snowFloorMat = new THREE.MeshStandardMaterial({
+        color: 0xdce6f2,
+        roughness: 0.92,
+        metalness: 0.05
+      });
+      const snowFloor = new THREE.Mesh(snowFloorGeo, snowFloorMat);
+      snowFloor.rotation.x = -Math.PI / 2;
+      snowFloor.receiveShadow = true;
+      rootGroup.add(snowFloor);
+
+      const skirtGeo = new THREE.CylinderGeometry(1.55, 1.65, 0.06, 48);
+      const skirtMat = new THREE.MeshStandardMaterial({ color: 0x7b1822, roughness: 0.85 });
+      const skirt = new THREE.Mesh(skirtGeo, skirtMat);
+      skirt.position.y = 0.03;
+      skirt.receiveShadow = true;
+      rootGroup.add(skirt);
+      registerGrowItem(skirt, 0.05, 0.55);
+
+      const skirtRimGeo = new THREE.TorusGeometry(1.6, 0.045, 12, 64);
+      const skirtRimMat = new THREE.MeshStandardMaterial({ color: 0xf4ece0, roughness: 0.9 });
+      const skirtRim = new THREE.Mesh(skirtRimGeo, skirtRimMat);
+      skirtRim.rotation.x = Math.PI / 2;
+      skirtRim.position.y = 0.05;
+      rootGroup.add(skirtRim);
+      registerGrowItem(skirtRim, 0.1, 0.55);
+
+      const trunkGeo = new THREE.CylinderGeometry(0.18, 0.3, 1.05, 12);
+      const trunkMat = new THREE.MeshStandardMaterial({ color: 0x3b2314, roughness: 0.95 });
+      const trunk = new THREE.Mesh(trunkGeo, trunkMat);
+      trunk.position.y = 0.52;
+      trunk.castShadow = true;
+      rootGroup.add(trunk);
+      registerGrowItem(trunk, 0.15, 0.6);
+
+      const layerColors = [0x0c3420, 0x11452b, 0x175938, 0x124d31];
+      const numLayers = 8;
+
+      for (let i = 0; i < numLayers; i++) {
+        const radius = 1.92 - i * 0.215;
+        const height = 1.02 - i * 0.045;
+        const geo = new THREE.ConeGeometry(radius, height, 28, 3);
+
+        const pos = geo.attributes.position;
+        for (let v = 0; v < pos.count; v++) {
+          const y = pos.getY(v);
+          const x = pos.getX(v);
+          const z = pos.getZ(v);
+          if (y < height * 0.25) {
+            const angle = Math.atan2(z, x);
+            const t = (height * 0.5 - y) / height;
+            const wave = 1 + Math.sin(angle * 9 + i * 1.7) * 0.13 * t + Math.cos(angle * 5 - i) * 0.06 * t;
+            pos.setX(v, x * wave);
+            pos.setZ(v, z * wave);
+            pos.setY(v, y - Math.abs(Math.sin(angle * 4.5 + i)) * 0.08 * t);
+          }
+        }
+        geo.computeVertexNormals();
+
+        const mat = new THREE.MeshStandardMaterial({
+          color: layerColors[i % layerColors.length],
+          roughness: 0.82,
+          metalness: 0.04,
+          flatShading: true
+        });
+
+        const layer = new THREE.Mesh(geo, mat);
+        layer.position.y = 1.08 + i * 0.49;
+        layer.rotation.y = i * 0.48;
+        layer.castShadow = true;
+        layer.receiveShadow = true;
+        rootGroup.add(layer);
+        registerGrowItem(layer, 0.35 + i * 0.16, 0.72);
+      }
+
+      const twinkleLights = [];
+      const bulbGeo = new THREE.SphereGeometry(0.042, 10, 10);
+      const bulbColors = [0xffde8a, 0xfff3cc, 0xffb347, 0xff6b6b];
+
+      const lightCount = 72;
+      for (let i = 0; i < lightCount; i++) {
+        const t = i / (lightCount - 1);
+        const angle = t * Math.PI * 12;
+        const y = 0.82 + t * 4.0;
+        const maxR = (1.88 - t * 1.62) * 0.98;
+        const x = Math.cos(angle) * maxR;
+        const z = Math.sin(angle) * maxR;
+
+        const color = bulbColors[i % bulbColors.length];
+        const bulbMat = new THREE.MeshStandardMaterial({
+          color: color,
+          emissive: color,
+          emissiveIntensity: 1.4,
+          roughness: 0.2
+        });
+
+        const bulb = new THREE.Mesh(bulbGeo, bulbMat);
+        bulb.position.set(x, y, z);
+        rootGroup.add(bulb);
+        registerGrowItem(bulb, 1.45 + t * 0.8, 0.35);
+
+        twinkleLights.push({
+          mat: bulbMat,
+          phase: Math.random() * Math.PI * 2,
+          speed: 2.2 + Math.random() * 2.5
+        });
+      }
+
+      const smallOrbGeo = new THREE.SphereGeometry(0.09, 18, 18);
+      const decorPalette = [0xc1121f, 0xf4c44e, 0xe8eef5, 0x2a6f97];
+
+      for (let i = 0; i < 22; i++) {
+        const t = 0.08 + (i / 22) * 0.78;
+        const angle = i * 2.35;
+        const y = 0.9 + t * 3.7;
+        const r = (1.82 - t * 1.55) * 0.96;
+
+        const mat = new THREE.MeshStandardMaterial({
+          color: decorPalette[i % decorPalette.length],
+          metalness: 0.78,
+          roughness: 0.16
+        });
+
+        const orb = new THREE.Mesh(smallOrbGeo, mat);
+        orb.position.set(Math.cos(angle) * r, y, Math.sin(angle) * r);
+        rootGroup.add(orb);
+        registerGrowItem(orb, 1.6 + (i % 5) * 0.12, 0.45);
+      }
+
+      const interactiveOrbs = [];
+      const heroOrbGeo = new THREE.SphereGeometry(0.19, 32, 32);
+      const capGeo = new THREE.CylinderGeometry(0.045, 0.055, 0.06, 12);
+      const goldMat = new THREE.MeshStandardMaterial({ color: 0xf4d38c, metalness: 0.9, roughness: 0.2 });
+
+      amigos.forEach((amigo, idx) => {
+        const angle = (idx / amigos.length) * Math.PI * 2 + 0.45;
+        const y = 1.55 + (idx % 3) * 0.55;
+        const r = 1.58 - (idx % 3) * 0.2;
+
+        const orbGroup = new THREE.Group();
+        orbGroup.position.set(Math.cos(angle) * r, y, Math.sin(angle) * r);
+
+        const orbMat = new THREE.MeshPhysicalMaterial({
+          color: new THREE.Color(amigo.colorHex),
+          emissive: new THREE.Color(amigo.colorHex),
+          emissiveIntensity: 0.35,
+          metalness: 0.65,
+          roughness: 0.14,
+          clearcoat: 1.0,
+          clearcoatRoughness: 0.1
+        });
+
+        const orbMesh = new THREE.Mesh(heroOrbGeo, orbMat);
+        orbMesh.userData = { amigo };
+        orbGroup.add(orbMesh);
+
+        const cap = new THREE.Mesh(capGeo, goldMat);
+        cap.position.y = 0.2;
+        orbGroup.add(cap);
+
+        const haloRing = new THREE.Mesh(
+          new THREE.TorusGeometry(0.24, 0.012, 10, 36),
+          new THREE.MeshStandardMaterial({
+            color: 0xffe4a1,
+            emissive: 0xf4b942,
+            emissiveIntensity: 0.7,
+            metalness: 0.9,
+            roughness: 0.2
+          })
+        );
+        orbGroup.add(haloRing);
+
+        rootGroup.add(orbGroup);
+        registerGrowItem(orbGroup, 1.9 + idx * 0.16, 0.6);
+
+        interactiveOrbs.push({ mesh: orbMesh, ring: haloRing, mat: orbMat, basePhase: idx * 1.4 });
+      });
+
+      amigos.forEach((amigo, idx) => {
+        const giftGroup = new THREE.Group();
+        const angle = (idx / amigos.length) * Math.PI * 2 + 0.75;
+        const dist = 1.18 + (idx % 2) * 0.16;
+        giftGroup.rotation.y = angle + 0.4;
+
+        const w = 0.4 + (idx % 2) * 0.08;
+        const h = 0.32 + ((idx + 1) % 2) * 0.08;
+        const d = 0.4;
+
+        const boxGeo = new THREE.BoxGeometry(w, h, d);
+        const boxMat = new THREE.MeshStandardMaterial({
+          color: new THREE.Color(amigo.colorHex),
+          roughness: 0.42,
+          metalness: 0.12
+        });
+        const box = new THREE.Mesh(boxGeo, boxMat);
+        box.castShadow = true;
+        box.receiveShadow = true;
+        giftGroup.add(box);
+
+        const ribbon1 = new THREE.Mesh(new THREE.BoxGeometry(w + 0.02, h + 0.02, 0.06), goldMat);
+        const ribbon2 = new THREE.Mesh(new THREE.BoxGeometry(0.06, h + 0.02, d + 0.02), goldMat);
+        giftGroup.add(ribbon1, ribbon2);
+
+        giftGroup.position.set(Math.cos(angle) * dist, h / 2 + 0.05, Math.sin(angle) * dist);
+        rootGroup.add(giftGroup);
+        registerGrowItem(giftGroup, 1.3 + idx * 0.12, 0.55);
+      });
+
+      const starGroup = new THREE.Group();
+      starGroup.position.set(0, 5.15, 0);
+
+      const starShape = new THREE.Shape();
+      const spikes = 5;
+      const outerR = 0.34;
+      const innerR = 0.14;
+      for (let i = 0; i < spikes * 2; i++) {
+        const r = i % 2 === 0 ? outerR : innerR;
+        const a = (i * Math.PI) / spikes + Math.PI / 2;
+        const sx = Math.cos(a) * r;
+        const sy = Math.sin(a) * r;
+        if (i === 0) starShape.moveTo(sx, sy);
+        else starShape.lineTo(sx, sy);
+      }
+      starShape.closePath();
+
+      const starGeo = new THREE.ExtrudeGeometry(starShape, {
+        depth: 0.08,
+        bevelEnabled: true,
+        bevelThickness: 0.025,
+        bevelSize: 0.02,
+        bevelSegments: 2
+      });
+      starGeo.center();
+
+      const starMat = new THREE.MeshStandardMaterial({
+        color: 0xffdf7a,
+        emissive: 0xffb703,
+        emissiveIntensity: 1.6,
+        metalness: 0.85,
+        roughness: 0.15
+      });
+      const starMesh = new THREE.Mesh(starGeo, starMat);
+      starGroup.add(starMesh);
+
+      const glowCanvas = document.createElement("canvas");
+      glowCanvas.width = 128;
+      glowCanvas.height = 128;
+      const gCtx = glowCanvas.getContext("2d");
+      const grad = gCtx.createRadialGradient(64, 64, 4, 64, 64, 64);
+      grad.addColorStop(0, "rgba(255, 232, 150, 0.95)");
+      grad.addColorStop(0.35, "rgba(255, 198, 70, 0.45)");
+      grad.addColorStop(1, "rgba(255, 198, 70, 0)");
+      gCtx.fillStyle = grad;
+      gCtx.fillRect(0, 0, 128, 128);
+
+      const glowTex = new THREE.CanvasTexture(glowCanvas);
+      const glowSprite = new THREE.Sprite(
+        new THREE.SpriteMaterial({ map: glowTex, transparent: true, blending: THREE.AdditiveBlending })
+      );
+      glowSprite.scale.set(1.6, 1.6, 1);
+      starGroup.add(glowSprite);
+
+      rootGroup.add(starGroup);
+      registerGrowItem(starGroup, 2.35, 0.65);
+
+      const snowCount = 420;
+      const snowPositions = new Float32Array(snowCount * 3);
+      for (let i = 0; i < snowCount; i++) {
+        snowPositions[i * 3] = (Math.random() - 0.5) * 16;
+        snowPositions[i * 3 + 1] = Math.random() * 11;
+        snowPositions[i * 3 + 2] = (Math.random() - 0.5) * 16;
+      }
+      const snowGeo = new THREE.BufferGeometry();
+      snowGeo.setAttribute("position", new THREE.BufferAttribute(snowPositions, 3));
+      const snowMat = new THREE.PointsMaterial({
+        color: 0xffffff,
+        size: 0.065,
+        transparent: true,
+        opacity: 0.8
+      });
+      const snowSystem = new THREE.Points(snowGeo, snowMat);
+      scene.add(snowSystem);
+
+      let isDragging = false;
+      let dragMoved = false;
+      let lastX = 0;
+      let autoRotate = true;
+      let animStartTime = performance.now();
+
+      const raycaster = new THREE.Raycaster();
+      const pointer = new THREE.Vector2();
+
+      function openDedication(amigo) {
+        const badge = document.getElementById("modal-badge");
+        badge.style.backgroundColor = amigo.colorHex;
+        badge.style.color = amigo.colorHex;
+        document.getElementById("modal-name").textContent = amigo.nombre;
+        document.getElementById("modal-message").textContent = amigo.mensaje;
+        document.getElementById("dedication-modal").classList.add("open");
+      }
+
+      document.getElementById("btn-close-modal").addEventListener("click", () => {
+        document.getElementById("dedication-modal").classList.remove("open");
+      });
+
+      document.getElementById("dedication-modal").addEventListener("click", (e) => {
+        if (e.target.id === "dedication-modal") {
+          e.currentTarget.classList.remove("open");
+        }
+      });
+
+      function onPointerDown(e) {
+        isDragging = true;
+        dragMoved = false;
+        lastX = e.clientX || (e.touches && e.touches[0].clientX) || 0;
+      }
+
+      function onPointerMove(e) {
+        if (!isDragging) return;
+        const x = e.clientX || (e.touches && e.touches[0].clientX) || 0;
+        const dx = x - lastX;
+        if (Math.abs(dx) > 3) dragMoved = true;
+        rootGroup.rotation.y += dx * 0.008;
+        lastX = x;
+      }
+
+      function onPointerUp(e) {
+        if (isDragging && !dragMoved) {
+          const clientX = e.clientX || (e.changedTouches && e.changedTouches[0].clientX) || 0;
+          const clientY = e.clientY || (e.changedTouches && e.changedTouches[0].clientY) || 0;
+          pointer.x = (clientX / window.innerWidth) * 2 - 1;
+          pointer.y = -(clientY / window.innerHeight) * 2 + 1;
+
+          raycaster.setFromCamera(pointer, camera);
+          const hitTargets = interactiveOrbs.map((o) => o.mesh);
+          const hits = raycaster.intersectObjects(hitTargets);
+          if (hits.length > 0 && hits[0].object.userData.amigo) {
+            openDedication(hits[0].object.userData.amigo);
+          }
+        }
+        isDragging = false;
+      }
+
+      renderer.domElement.addEventListener("pointerdown", onPointerDown);
+      window.addEventListener("pointermove", onPointerMove);
+      window.addEventListener("pointerup", onPointerUp);
+
+      document.getElementById("btn-reset").addEventListener("click", () => {
+        animStartTime = performance.now();
+        growItems.forEach((item) => item.object.scale.set(0.001, 0.001, 0.001));
+        rootGroup.rotation.y = 0;
+      });
+
+      const btnPause = document.getElementById("btn-pause");
+      btnPause.addEventListener("click", () => {
+        autoRotate = !autoRotate;
+        btnPause.textContent = autoRotate ? "⏸ Pausar giro" : "▶ Reanudar giro";
+      });
+
+      let audioCtx = null;
+      let musicInterval = null;
+      let musicPlaying = false;
+      const btnMusic = document.getElementById("btn-music");
+      const melody = [
+        [329.63, 0.35], [329.63, 0.35], [329.63, 0.7],
+        [329.63, 0.35], [329.63, 0.35], [329.63, 0.7],
+        [329.63, 0.35], [392.00, 0.35], [261.63, 0.5], [293.66, 0.2], [329.63, 1.0],
+        [349.23, 0.35], [349.23, 0.35], [349.23, 0.5], [349.23, 0.2],
+        [349.23, 0.35], [329.63, 0.35], [329.63, 0.35], [329.63, 0.35],
+        [392.00, 0.35], [392.00, 0.35], [349.23, 0.35], [293.66, 0.35], [261.63, 1.0]
+      ];
+      let noteIdx = 0;
+
+      function playNextNote() {
+        if (!musicPlaying || !audioCtx) return;
+        const [freq, dur] = melody[noteIdx % melody.length];
+        noteIdx++;
+
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = "triangle";
+        osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+        gain.gain.setValueAtTime(0.001, audioCtx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.06, audioCtx.currentTime + 0.04);
+        gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + dur);
+
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start();
+        osc.stop(audioCtx.currentTime + dur + 0.05);
+
+        musicInterval = setTimeout(playNextNote, dur * 1000);
+      }
+
+      btnMusic.addEventListener("click", () => {
+        if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        if (audioCtx.state === "suspended") audioCtx.resume();
+
+        musicPlaying = !musicPlaying;
+        if (musicPlaying) {
+          btnMusic.textContent = "♪ Pausar música";
+          playNextNote();
+        } else {
+          btnMusic.textContent = "♫ Activar música";
+          clearTimeout(musicInterval);
+        }
+      });
+
+      window.addEventListener("resize", () => {
+        camera.aspect = window.innerWidth / window.innerHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(window.innerWidth, window.innerHeight);
+      });
+
+      function animate(now) {
+        requestAnimationFrame(animate);
+        const elapsed = (now - animStartTime) / 1000;
+        const t = now * 0.001;
+
+        for (const item of growItems) {
+          const p = Math.min(Math.max((elapsed - item.delay) / item.duration, 0), 1);
+          const s = p <= 0 ? 0.001 : Math.max(0.001, easeOutBack(p) * item.targetScale);
+          item.object.scale.set(s, s, s);
+        }
+
+        if (autoRotate && !isDragging) {
+          rootGroup.rotation.y += 0.0042;
+        }
+
+        for (const l of twinkleLights) {
+          l.mat.emissiveIntensity = 0.85 + Math.sin(t * l.speed + l.phase) * 0.65;
+        }
+
+        for (const orb of interactiveOrbs) {
+          orb.ring.rotation.y = t * 1.4 + orb.basePhase;
+          orb.ring.rotation.x = Math.sin(t * 0.8 + orb.basePhase) * 0.4;
+          orb.mat.emissiveIntensity = 0.3 + Math.sin(t * 2.2 + orb.basePhase) * 0.18;
+        }
+
+        starMesh.rotation.y = t * 0.8;
+
+        const positions = snowGeo.attributes.position.array;
+        for (let i = 0; i < snowCount; i++) {
+          positions[i * 3 + 1] -= 0.018;
+          positions[i * 3] += Math.sin(t + i) * 0.0025;
+          if (positions[i * 3 + 1] < 0) positions[i * 3 + 1] = 11;
+        }
+        snowGeo.attributes.position.needsUpdate = true;
+
+        renderer.render(scene, camera);
+      }
+
+      animate(performance.now());
+    })();
+  </script>
+</body>
+</html>
